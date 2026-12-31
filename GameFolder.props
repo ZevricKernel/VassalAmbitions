@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Set this to your Bannerlord install folder: the one that contains "bin" and "Modules".
+    The build looks for TaleWorlds.Core.dll in <GameFolder>\bin\Win64_Shipping_Client.
+    Do not end the path with a backslash. Use &amp; instead of & if the path contains one.
+  -->
+  <PropertyGroup>
+    <GameFolder>D:\Mount and Blade II Bannerlord</GameFolder>
+  </PropertyGroup>
+</Project>

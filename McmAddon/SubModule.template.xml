@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Module>
+  <Name value="Vassal Ambitions - in-game options"/>
+  <Id value="VassalAmbitions.MCM"/>
+  <Version value="v0.2.0"/>
+  <SingleplayerModule value="true"/>
+  <MultiplayerModule value="false"/>
+  <DependedModules>
+    <DependedModule Id="Native"/>
+    <DependedModule Id="SandBoxCore"/>
+    <DependedModule Id="Sandbox"/>
+    <DependedModule Id="StoryMode"/>
+    <DependedModule Id="__MCM_ID__"/>
+    <DependedModule Id="VassalAmbitions"/>
+  </DependedModules>
+  <SubModules>
+    <SubModule>
+      <Name value="VassalAmbitions.MCM"/>
+      <DLLName value="VassalAmbitions.MCM.dll"/>
+      <SubModuleClassType value="VassalAmbitions.Mcm.McmSubModule"/>
+      <Tags>
+        <Tag key="DedicatedServerType" value="none"/>
+        <Tag key="IsNoRenderModeElement" value="false"/>
+      </Tags>
+    </SubModule>
+  </SubModules>
+</Module>

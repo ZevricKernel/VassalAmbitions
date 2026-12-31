@@ -1,0 +1,120 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    `dotnet build -c Release` assembles the finished module in  dist\VassalAmbitions\
+        SubModule.xml
+        bin\Win64_Shipping_Client\VassalAmbitions.dll
+    Copy that one folder into <Game>\Modules\ and enable the mod in the launcher.
+    If the Mod Configuration Menu is installed, dist\VassalAmbitions.MCM is built too (in-game options): copy it as well.
+    Or add  /p:DeployToGame=true  to have the build copy it there for you.
+  -->
+  <!-- Your game path lives in GameFolder.props (edit that file). -->
+  <Import Project="GameFolder.props" Condition="Exists('$(MSBuildThisFileDirectory)GameFolder.props')" />
+
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>VassalAmbitions</AssemblyName>
+    <RootNamespace>VassalAmbitions</RootNamespace>
+    <LangVersion>9.0</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugType>none</DebugType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+
+    <!-- The DLL goes straight into the module's bin folder inside dist (Debug and Release alike). -->
+    <OutputPath>dist\VassalAmbitions\bin\Win64_Shipping_Client\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+
+    <!-- Game install, used only to reference its DLLs. Edit it, or pass /p:GameFolder="..." -->
+    <GameFolder Condition="'$(GameFolder)' == '' and '$(BANNERLORD_GAME_DIR)' != ''">$(BANNERLORD_GAME_DIR)</GameFolder>
+    <GameFolder Condition="'$(GameFolder)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Mount &amp; Blade II Bannerlord</GameFolder>
+    <GameBin>$(GameFolder)\bin\Win64_Shipping_Client</GameBin>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The optional in-game options add-on is a separate project in McmAddon. -->
+    <Compile Remove="McmAddon\**" />
+    <None Remove="McmAddon\**" />
+    <EmbeddedResource Remove="McmAddon\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="$(GameBin)\TaleWorlds.Core.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.CampaignSystem.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.Library.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.MountAndBlade.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.Localization.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.InputSystem.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.ObjectSystem.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.SaveSystem.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.Engine.dll" Private="false" />
+    <Reference Include="$(GameBin)\TaleWorlds.DotNet.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="CheckGameFolder" BeforeTargets="BeforeResolveReferences" Condition="!Exists('$(GameBin)\TaleWorlds.Core.dll')">
+    <Error Text="TaleWorlds.Core.dll was not found in '$(GameBin)'. Edit GameFolder.props so GameFolder points at your Bannerlord install (the folder that contains 'bin' and 'Modules')." />
+  </Target>
+
+  <PropertyGroup>
+    <DistDir>$(MSBuildProjectDirectory)\dist\VassalAmbitions</DistDir>
+  </PropertyGroup>
+
+  <!-- Puts SubModule.xml beside the DLL so dist\VassalAmbitions is the complete module. If the Mod Configuration Menu is
+       installed, also builds the in-game options add-on into dist\VassalAmbitions.MCM. -->
+  <Target Name="AssembleModule" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\SubModule.xml" DestinationFolder="$(DistDir)" />
+    <Message Importance="high" Text="Module ready: $(DistDir)  (copy this folder into your game's Modules folder)" />
+
+    <!-- Where is the Mod Configuration Menu? Pass /p:McmDllPath="...\MCMv5.dll" if it is somewhere else. -->
+    <PropertyGroup>
+      <McmCandidate1>$(GameFolder)\Modules\Bannerlord.MBOptionScreen\bin\Win64_Shipping_Client\MCMv5.dll</McmCandidate1>
+      <McmCandidate2>$(GameFolder)\Modules\Bannerlord.MCM\bin\Win64_Shipping_Client\MCMv5.dll</McmCandidate2>
+      <McmDllPath Condition="'$(McmDllPath)' == '' and Exists('$(McmCandidate1)')">$(McmCandidate1)</McmDllPath>
+      <McmDllPath Condition="'$(McmDllPath)' == '' and Exists('$(McmCandidate2)')">$(McmCandidate2)</McmDllPath>
+    </PropertyGroup>
+
+    <Message Condition="'$(McmDllPath)' == ''" Importance="high"
+             Text="Mod Configuration Menu not found, so the in-game options add-on was not built (settings.txt still works). If it is installed, build again with /p:McmDllPath=&quot;...\MCMv5.dll&quot;." />
+
+    <PropertyGroup Condition="'$(McmDllPath)' != ''">
+      <McmDllDir>$([System.IO.Path]::GetDirectoryName('$(McmDllPath)'))</McmDllDir>
+      <McmModuleDir>$([System.IO.Path]::GetFullPath('$(McmDllDir)\..\..'))</McmModuleDir>
+    </PropertyGroup>
+
+    <!-- The add-on must name the Mod Configuration Menu's real module id as its dependency. -->
+    <XmlPeek Condition="'$(McmDllPath)' != '' and Exists('$(McmModuleDir)\SubModule.xml')"
+             XmlInputPath="$(McmModuleDir)\SubModule.xml" Query="/Module/Id/@value">
+      <Output TaskParameter="Result" PropertyName="McmModuleId" />
+    </XmlPeek>
+    <PropertyGroup Condition="'$(McmDllPath)' != '' and '$(McmModuleId)' == ''">
+      <McmModuleId>Bannerlord.MBOptionScreen</McmModuleId>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(McmDllPath)' != ''">
+      <AddonProject>$(MSBuildProjectDirectory)\McmAddon\VassalAmbitions.MCM.csproj</AddonProject>
+      <AddonProps>Configuration=$(Configuration);GameFolder=$(GameFolder);MainDll=$(TargetPath);McmDll=$(McmDllPath);McmModuleId=$(McmModuleId)</AddonProps>
+    </PropertyGroup>
+    <MSBuild Condition="'$(McmDllPath)' != ''" ContinueOnError="true" Projects="$(AddonProject)" Targets="Restore"
+             Properties="$(AddonProps);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <MSBuild Condition="'$(McmDllPath)' != ''" ContinueOnError="true" Projects="$(AddonProject)" Targets="Build"
+             Properties="$(AddonProps)" />
+  </Target>
+
+  <!-- Optional: dotnet build -c Release /p:DeployToGame=true copies the module (and the options add-on, if it was built)
+       into the game for you. settings.txt and error.log are left alone so your tuning survives a rebuild. -->
+  <Target Name="DeployToGame" AfterTargets="AssembleModule" Condition="'$(DeployToGame)' == 'true'">
+    <ItemGroup>
+      <ModuleFiles Include="$(DistDir)\**\*" Exclude="$(DistDir)\settings.txt;$(DistDir)\error.log" />
+      <AddonFiles Include="$(MSBuildProjectDirectory)\dist\VassalAmbitions.MCM\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModuleFiles)" DestinationFiles="@(ModuleFiles->'$(GameFolder)\Modules\VassalAmbitions\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'@(AddonFiles)' != ''" SourceFiles="@(AddonFiles)" DestinationFiles="@(AddonFiles->'$(GameFolder)\Modules\VassalAmbitions.MCM\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Message Importance="high" Text="Copied the module to $(GameFolder)\Modules\VassalAmbitions" />
+    <Message Condition="'@(AddonFiles)' != ''" Importance="high" Text="Copied the options add-on to $(GameFolder)\Modules\VassalAmbitions.MCM" />
+  </Target>
+
+</Project>
